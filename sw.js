@@ -1,6 +1,6 @@
 // 한밤의 학교 service worker: 게임 파일을 저장해 두고 인터넷 없이도 실행되게 합니다.
 // 게임을 고친 뒤에는 VERSION을 올려 주세요.
-const VERSION = 'night-school-v5';
+const VERSION = 'night-school-v6';
 const CORE = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 

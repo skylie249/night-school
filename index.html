@@ -87,7 +87,8 @@ p{margin:.35em 0;font-size:clamp(13px,min(2.2vw,4.2vh),27px);line-height:1.45}
   </div>
   <div class="row" id="floor-sel"></div>
   <p class="small" id="t-rec"></p>
-  <p class="small">언제든 ⏸ 일시정지, 💡 불 켜기를 누를 수 있어요</p>
+  <p class="small" id="t-upd" style="color:#ffe9a8"></p>
+  <p class="small">언제든 ⏸ 일시정지, 💡 불 켜기를 누를 수 있어요 · <span id="t-ver"></span></p>
 </div></div>
 
 <div class="ov" id="o-guide"><div class="card guide">
@@ -193,12 +194,33 @@ const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform ==
 const $ = id => document.getElementById(id);
 
 // ===== 저장 =====
+// ── 버전 관리 ──────────────────────────────────────────────
+// 새 버전을 올릴 때:
+//  · GAME_VER: 항상 올려요 (처음 화면에 "새 버전" 안내가 떠요).
+//  · FLOOR_VER[층]: 그 층의 지도·아이템·가구 위치를 바꿨을 때만 올려요.
+//      → 그 층에서 "진행 중이던" 기록만 처음부터. 클리어 기록·편지는 그대로.
+//  · PROG_VER: 클리어/별 기록·편지의 의미가 바뀌어 예전 기록이 맞지 않을 때만 올려요.
+//      → 클리어 기록·편지·진행 중 기록을 초기화 (무서움 단계·소리 설정은 유지).
+const GAME_VER = '1.6.0', FLOOR_VER = [1, 1, 1], PROG_VER = 1;
 const SKEY = 'nightSchool.v1';
 let S = {fear: 'mild', sound: true, best: {}, run: null, cleared: 0};
 try { Object.assign(S, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
 function validRun(r) { return r && typeof r === 'object' && [0, 1, 2].includes(r.floor) && Array.isArray(r.tags) && Array.isArray(r.taken) && isFinite(r.x) && isFinite(r.y); }
-if (!validRun(S.run)) S.run = null; // 예전 버전 저장 기록 정리
-if (!S.best || typeof S.best !== 'object') S.best = {};
+let UPD_MSG = '';
+(function migrate() {
+  const firstTime = !localStorage.getItem(SKEY), oldGame = S.gameVer, msgs = [];
+  if ((S.pv === undefined ? 1 : S.pv) !== PROG_VER) { // 기록 형식이 바뀐 큰 업데이트
+    S.best = {}; S.cleared = 0; S.letters = []; S.run = null; msgs.push('기록 방식이 바뀌어서 클리어 기록을 새로 시작해요');
+  }
+  if (S.run && !validRun(S.run)) { S.run = null; }
+  else if (S.run && (S.run.v === undefined ? 1 : S.run.v) !== FLOOR_VER[S.run.floor]) { msgs.push(`${S.run.floor + 1}층이 새로 바뀌어서 그 층은 처음부터 다시 해요`); S.run = null; }
+  if (!S.best || typeof S.best !== 'object') S.best = {};
+  for (const k in S.best) { const b = S.best[k]; if (!['1', '2', '3'].includes(k) || !b || !isFinite(b.time) || ![1, 2, 3].includes(b.stars)) delete S.best[k]; }
+  S.cleared = Math.max(0, Math.min(3, S.cleared | 0));
+  S.pv = PROG_VER; S.gameVer = GAME_VER;
+  if (!firstTime && oldGame !== GAME_VER) UPD_MSG = `🎉 새 버전 ${GAME_VER}! ` + (msgs.length ? msgs.join(', ') + ((S.pv === PROG_VER && msgs[0].startsWith('기록')) ? '. 무서움 단계·소리 설정은 그대로예요.' : '. 나머지 기록은 그대로예요.') : '모은 기록은 그대로예요.');
+  try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {}
+})();
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }
 
 // ===== 층 데이터 =====
@@ -272,6 +294,7 @@ const BOXES = [
   ],
 ];
 const LETTERS = BOXES.flatMap((b, f) => b.map((x, i) => ({...x, id: `${f}-${i}`, floor: f})).filter(x => x.letter));
+S.letters = (S.letters || []).filter(id => LETTERS.some(l => l.id === id)); // 없어진 편지 정리
 let FL = 0, F = FLOORS[0];
 let G = [], ITEMS = [];
 function buildMap(fi) {
@@ -444,7 +467,7 @@ let lightsOn = false, scareLeft = 2, shake = 0, grace = 0, fade = 0, caughtT = 0
 let toasts = [], hintsShown = {}, msgCool = 0, saveT = 0, clock = 0, lastT = 0;
 let MODEL = null, piano = null, endT = 0, endGhosts = [];
 
-function newRun(fi) { run = {floor: fi, tags: [], key: false, taken: [], time: 0, caught: 0, battery: 100, x: (FLOORS[fi].start[0]) * T, y: FLOORS[fi].start[1] * T, ev: {}, opened: []}; }
+function newRun(fi) { run = {v: FLOOR_VER[fi], floor: fi, tags: [], key: false, taken: [], time: 0, caught: 0, battery: 100, x: (FLOORS[fi].start[0]) * T, y: FLOORS[fi].start[1] * T, ev: {}, opened: []}; }
 function makeGhost(h, i) { return {x: h[0] * T, y: h[1] * T, hx: h[0] * T, hy: h[1] * T, state: 'wander', path: [], wait: 1.5 + i * 1.2, t: i * 1.7, freeze: 0, immune: 0, lost: 0, last: null, repath: 0, conf: 0, face: 1, spin: 0, bubble: null, tint: ['#ddd6ff', '#d6ecff', '#ffe0ec'][i % 3]}; }
 function resetGhosts() { GS = F.ghosts.map(makeGhost); }
 function enterFloor(fi, keepRun) {
@@ -1291,6 +1314,7 @@ function updatePauseBtns() {
 function setFear(f) { S.fear = f; save(); $('f-mild').classList.toggle('on', f === 'mild'); $('f-norm').classList.toggle('on', f === 'normal'); updatePauseBtns(); }
 function fmt(s) { s = Math.round(s); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; }
 function toTitle() {
+  $('t-ver').textContent = 'v' + GAME_VER; $('t-upd').textContent = UPD_MSG;
   $('b-letters').textContent = `💌 편지 모음 (${(S.letters || []).length}/${LETTERS.length})`;
   state = 'title'; setTrack('title'); show('o-title'); setFear(S.fear);
   $('b-cont').style.display = S.run ? '' : 'none';
@@ -1308,6 +1332,7 @@ function toTitle() {
   buildMap(S.run ? S.run.floor : 0); run = null;
 }
 function startFloor(fi, story) {
+  UPD_MSG = '';
   initAudio(); goFullscreen(); S.run = null; enterFloor(fi, false); save();
   if (story) { $('s-title').textContent = F.story[0]; $('s-body').innerHTML = F.story[1]; show('o-story'); state = 'story'; }
   else beginFloor();
