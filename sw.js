@@ -1,6 +1,6 @@
-// 한밤의 학교 service worker: 게임 파일을 미리 저장해 두고 인터넷 없이도 실행되게 합니다.
-// 게임을 고친 뒤에는 VERSION을 올려야 새 버전이 받아집니다.
-const VERSION = 'night-school-v4';
+// 한밤의 학교 service worker: 게임 파일을 저장해 두고 인터넷 없이도 실행되게 합니다.
+// 게임을 고친 뒤에는 VERSION을 올려 주세요.
+const VERSION = 'night-school-v5';
 const CORE = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
@@ -16,9 +16,18 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  // 게임 파일: 저장본을 바로 쓰고, 인터넷이 되면 뒤에서 새로 받아 둠
-  e.respondWith(caches.open(VERSION).then(c => c.match(req, {ignoreSearch: true}).then(hit => {
-    const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => null);
-    return hit || net.then(res => res || (req.mode === 'navigate' ? c.match('./index.html') : new Response('', {status: 504})));
+  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+  if (isPage) {
+    // 게임 화면: 인터넷이 되면 항상 최신 버전, 안 되면 저장본
+    e.respondWith(fetch(req, {cache: 'no-store'}).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); }
+      return res;
+    }).catch(() => caches.match('./index.html')));
+    return;
+  }
+  // 아이콘 등: 저장본 먼저
+  e.respondWith(caches.match(req, {ignoreSearch: true}).then(hit => hit || fetch(req).then(res => {
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+    return res;
   })));
 });

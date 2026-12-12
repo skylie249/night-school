@@ -196,6 +196,9 @@ const $ = id => document.getElementById(id);
 const SKEY = 'nightSchool.v1';
 let S = {fear: 'mild', sound: true, best: {}, run: null, cleared: 0};
 try { Object.assign(S, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
+function validRun(r) { return r && typeof r === 'object' && [0, 1, 2].includes(r.floor) && Array.isArray(r.tags) && Array.isArray(r.taken) && isFinite(r.x) && isFinite(r.y); }
+if (!validRun(S.run)) S.run = null; // 예전 버전 저장 기록 정리
+if (!S.best || typeof S.best !== 'object') S.best = {};
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }
 
 // ===== 층 데이터 =====
@@ -294,7 +297,7 @@ function buildMap(fi) {
   }
   prerender();
 }
-const tile = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? '#' : G[y][x];
+const tile = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH || !G[y]) ? '#' : G[y][x];
 const solid = c => c === 'C' || c === '#' || c === 'L' || c === 'D' || c === 'E' || c === 'P' || c === 'S' || c === 'Q';
 const opaque = c => c === '#' || c === 'E' || c === 'S' || c === 'Q';
 const roomAt = (x, y) => F.rooms && F.rooms.find(r => x >= r.x && x < r.x + r.rows[0].length && y >= r.y && y < r.y + r.rows.length);
@@ -1302,7 +1305,7 @@ function toTitle() {
   }
   const rec = [1, 2, 3].filter(i => S.best[i]).map(i => `${i}층 ${'⭐'.repeat(S.best[i].stars)} ${fmt(S.best[i].time)}`);
   $('t-rec').textContent = rec.length ? '기록: ' + rec.join(' · ') : '';
-  if (!S.run) { buildMap(0); run = null; }
+  buildMap(S.run ? S.run.floor : 0); run = null;
 }
 function startFloor(fi, story) {
   initAudio(); goFullscreen(); S.run = null; enterFloor(fi, false); save();
@@ -1442,11 +1445,14 @@ portrait($('tcv'), 'title'); portrait($('ccv'), 'clear'); portrait($('ecv'), 'en
 
 // ===== 반복 =====
 function frame(now) {
+  requestAnimationFrame(frame); // 오류가 나도 게임이 멈추지 않도록 먼저 예약
+  try { step(now); } catch (e) { console.error(e); }
+}
+function step(now) {
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (state === 'title' || state === 'story' || state === 'pause' || state === 'puzzle' || state === 'note' || state === 'letters' || state === 'clear' || state === 'end') clock += dt; else update(dt);
   if (state === 'end') endT += dt;
   render();
-  requestAnimationFrame(frame);
 }
 layout(); toTitle(); requestAnimationFrame(t => { lastT = t; frame(t); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
