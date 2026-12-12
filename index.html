@@ -44,13 +44,17 @@ p{margin:.35em 0;font-size:clamp(13px,min(2.2vw,4.2vh),27px);line-height:1.45}
 .tip b{display:block;color:#ffe9a8;font-size:clamp(13px,min(2vw,3.9vh),24px);margin:.1em 0}
 .tip>span{font-size:clamp(11px,min(1.65vw,3.2vh),20px);color:#d8d4ff;line-height:1.35;display:block}
 .kbd{display:inline-block;background:#3a3f80;border:1px solid #6a70c0;border-radius:6px;padding:0 .35em;font-size:.9em;color:#fff}
+.paper{background:#fff8e6;color:#3b2f4a;border-radius:10px;padding:clamp(8px,2vh,16px) clamp(12px,2vw,22px);margin:clamp(4px,1vh,10px) auto;max-width:34em;font-size:clamp(13px,min(2.1vw,4vh),24px);line-height:1.6;box-shadow:0 3px 0 #d8c8a0;transform:rotate(-.6deg);text-align:center}
+.paper.plain{background:#2c3068;color:#f3efff;box-shadow:none;transform:none}
+.paper i{color:#8a6f9a}
+.tip.lt{cursor:pointer;text-align:center}.tip.lt.no{opacity:.4;cursor:default}
 .dots{display:flex;gap:8px;justify-content:center;margin:4px 0}
 .dots i{width:10px;height:10px;border-radius:50%;background:#4d5296}.dots i.on{background:#ffd76a}
 #books{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:12px 0;min-height:150px;background:linear-gradient(#5b3b26,#4a2f1e);border-radius:10px;padding:12px 16px 0;border-bottom:10px solid #3a2416}
 #books button{width:clamp(44px,8vw,64px);height:clamp(110px,22vh,150px);border:3px solid rgba(0,0,0,.25);border-radius:6px 6px 0 0;cursor:pointer;font:inherit;font-size:clamp(18px,3vw,26px);color:#fff;text-shadow:0 1px 2px #0008;transition:transform .15s}
 #books button.sel{transform:translateY(-18px);box-shadow:0 0 0 4px #ffd76a}
 #ending-txt p{margin:.25em 0}
-@media (max-height:460px){p{margin:.18em 0}#books{min-height:110px}.tip>span{line-height:1.25}}
+@media (max-height:460px){.paper{line-height:1.38}p{margin:.18em 0}#books{min-height:110px}.tip>span{line-height:1.25}}
 @media (max-width:560px){.tips{grid-template-columns:repeat(2,1fr)}}
 @media (max-height:360px){.tip .ic{display:inline;margin-right:4px}.tip b{display:inline}}
 #rot{position:fixed;inset:0;z-index:20;background:#0b0d1f;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:22px;padding:20px}
@@ -79,6 +83,7 @@ p{margin:.35em 0;font-size:clamp(13px,min(2.2vw,4.2vh),27px);line-height:1.45}
     <button class="btn" id="b-new">🔦 처음부터</button>
     <button class="btn" id="b-cont">▶ 이어하기</button>
     <button class="btn sec" id="b-guide">❓ 게임 방법</button>
+    <button class="btn sec" id="b-letters">💌 편지 모음</button>
   </div>
   <div class="row" id="floor-sel"></div>
   <p class="small" id="t-rec"></p>
@@ -121,6 +126,22 @@ p{margin:.35em 0;font-size:clamp(13px,min(2.2vw,4.2vh),27px);line-height:1.45}
   <div id="books"></div>
   <p id="pz-msg" class="small">빨강 → 주황 → 노랑 → 초록 → 파랑</p>
   <button class="btn sec mini" id="pz-close">닫기</button>
+</div></div>
+
+<div class="ov" id="o-note"><div class="card">
+  <p class="small" id="n-where"></p>
+  <div style="font-size:clamp(34px,min(6vw,11vh),72px);line-height:1.1" id="n-icon"></div>
+  <h2 id="n-title"></h2>
+  <div id="n-body" class="paper"></div>
+  <p class="small" id="n-rew" style="color:#ffe9a8"></p>
+  <button class="btn" id="n-close">닫고 계속하기 ▶</button>
+</div></div>
+
+<div class="ov" id="o-letters"><div class="card guide">
+  <h2>💌 편지 모음 <span class="small" id="l-count"></span></h2>
+  <div class="tips" id="l-list"></div>
+  <div id="l-read" class="paper" style="display:none"></div>
+  <div class="row"><button class="btn sec mini" id="l-back" style="display:none">◀ 목록</button><button class="btn" id="l-close">닫기</button></div>
 </div></div>
 
 <div class="ov" id="o-clear"><div class="card">
@@ -221,6 +242,33 @@ const FLOORS = [
     story: ['📚 3층 도서관', '<p>도서관은 조용해요… 너무 조용해요. 유령이 <b>세 명</b>이나 있대요!</p><p>책장 사이에 숨은 <b>이름표 3개</b>를 찾고,<br>반짝이는 책장의 <b>📚 책 순서 퍼즐</b>을 풀어 <b>📛 내 이름표</b>를 찾아요.</p><p>다 찾으면 한가운데 <b>🌙 달빛 카펫</b>으로 가요!</p>'],
   },
 ];
+// 열 수 있는 가구: kind cab(캐비닛) / ward(옷장) / drawer(서랍장)
+// got: battery 숫자, hint 단서, letter 편지(모음에 저장)
+const BOXES = [
+  [ // 1층
+    {x: 7, y: 1, kind: 'cab', name: '1-1 교실 사물장', icon: '🔋', title: '배터리 두 개!', text: '체육복 사이에 새 배터리가 굴러다녀요.', battery: 60},
+    {x: 26, y: 1, kind: 'cab', name: '교무실 캐비닛', icon: '💌', title: '출석부에 끼워진 쪽지', letter: true, text: '선생님, 저예요.<br>출석 부를 때 제 이름만 자꾸 건너뛰어요.<br>내일은 꼭 제 이름 불러 주세요!<br><br><i>– 이름 칸이 지워진 아이가</i>'},
+    {x: 38, y: 1, kind: 'drawer', name: '1-3 교실 서랍장', icon: '🗺️', title: '동그라미 친 학교 지도', hint: true, text: '누군가 지도에 빨간 동그라미를 그려 놓았어요.'},
+    {x: 1, y: 17, kind: 'ward', name: '보건실 옷장', icon: '💌', title: '담요 속 편지', letter: true, text: '보건 선생님께<br>밤에 무서운 꿈을 꿔서 왔어요.<br>그런데 이 담요가 너무 따뜻해서<br>이제 하나도 안 무서워요. 고맙습니다!<br><br><i>– 토… 뒤는 번져서 안 보여요</i>'},
+    {x: 38, y: 17, kind: 'cab', name: '1-5 청소함', icon: '🧸', title: '뿅! 장난감 유령', funny: true, text: '문을 열자 용수철 달린 장난감 유령이 뿅 튀어나왔어요!<br>"메롱~ 놀랐지?" 밑에 사탕이 하나 있어요. 🍬<br>달콤해서 용기가 생겼어요!', battery: 15},
+  ],
+  [ // 2층
+    {x: 15, y: 1, kind: 'cab', name: '음악실 악보함', icon: '💌', title: '악보 뒷면의 낙서', letter: true, text: '도레미파솔~ 오늘도 혼자 연습했다.<br>언젠가 친구랑 같이 「작은 별」을 치고 싶어.<br>피아노 소리 듣고 놀란 사람 있으면 미안해!<br><br><i>– 피아노 좋아하는 아이</i>'},
+    {x: 38, y: 1, kind: 'cab', name: '과학실 교구장', icon: '🔬', title: '돋보기와 쪽지', hint: true, battery: 30, text: '돋보기 옆에 배터리와 쪽지가 있어요.'},
+    {x: 1, y: 17, kind: 'drawer', name: '미술실 서랍장', icon: '🖍️', title: '크레파스 그림', letter: true, text: '유령 셋이 손을 잡고 웃고 있는 그림이에요.<br>아래에 삐뚤빼뚤한 글씨가 있어요.<br><b>"우리 이름 찾으면 다 같이 놀자!"</b>'},
+    {x: 26, y: 17, kind: 'cab', name: '준비실 캐비닛', icon: '👔', title: '인체모형의 여벌 넥타이', funny: true, battery: 30, text: '알록달록 나비넥타이가 들어 있어요.<br>쪽지: "과학실 인체모형 거. 멋 부리는 걸 좋아함."<br>넥타이 밑에 배터리도 있어요!'},
+    {x: 38, y: 17, kind: 'ward', name: '방송실 옷장', icon: '💌', title: '방송 원고', letter: true, text: '[오늘의 신청곡]<br>신청한 사람: ○○ (이름이 비어 있어요)<br>사연: "제 이름을 크게 불러 주는 방송을 듣고 싶어요.<br>그럼 친구들이 저를 알아볼 거예요."'},
+  ],
+  [ // 3층
+    {x: 1, y: 1, kind: 'drawer', name: '대출 카드 서랍', icon: '💌', title: '도서 대출 카드', letter: true, text: '「밤의 학교 이야기」 대출 기록<br>빌린 사람: ______ , ______ , ______<br>이름 칸이 모두 비어 있어요.<br>구석에 연필로 작게: <i>"내 이름이 뭐였더라…"</i>'},
+    {x: 38, y: 1, kind: 'cab', name: '사서 선생님 캐비닛', icon: '🌈', title: '책 정리 규칙', hint: true, text: '"반짝이는 책장의 책은 <b>빨·주·노·초·파</b> 무지개 순서로!"'},
+    {x: 1, y: 11, kind: 'cab', name: '도서관 비품함', icon: '🔋', title: '배터리 꾸러미', battery: 60, text: '손전등용 배터리가 한가득!'},
+    {x: 38, y: 5, kind: 'drawer', name: '창가 서랍', icon: '💌', title: '어느 유령의 일기', letter: true, text: '밤마다 도서관에서 책을 읽어.<br>주인공들은 다 이름이 있는데 나만 없어.<br>누가 내 이름을 찾아 주면<br>제일 먼저 그 친구한테 편지를 쓸 거야.'},
+    {x: 38, y: 11, kind: 'cab', name: '반납함', icon: '🔋', title: '반납된 손전등 배터리', battery: 40, text: '누가 책 대신 배터리를 반납했어요. 히히.'},
+    {x: 17, y: 17, kind: 'ward', name: '도서관 옷걸이장', icon: '💌', title: '선생님의 편지', letter: true, text: '밤의 학교에 온 용감한 친구에게<br><br>이름은 누군가 불러 줄 때 반짝여요.<br>무서워 보이는 친구도 이름을 불러 주면<br>금방 웃는 얼굴이 된답니다.<br><br><i>– 1학년 담임 선생님</i>'},
+  ],
+];
+const LETTERS = BOXES.flatMap((b, f) => b.map((x, i) => ({...x, id: `${f}-${i}`, floor: f})).filter(x => x.letter));
 let FL = 0, F = FLOORS[0];
 let G = [], ITEMS = [];
 function buildMap(fi) {
@@ -234,6 +282,7 @@ function buildMap(fi) {
     for (const r of F.rooms) G[r.door[1]][r.door[0]] = '.';
     G[9][39] = 'E'; G[10][39] = 'E';
   }
+  for (const b of BOXES[fi]) G[b.y][b.x] = 'C';
   ITEMS = []; let tagI = 0, id = 0;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const c = G[y][x];
@@ -246,7 +295,7 @@ function buildMap(fi) {
   prerender();
 }
 const tile = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? '#' : G[y][x];
-const solid = c => c === '#' || c === 'L' || c === 'D' || c === 'E' || c === 'P' || c === 'S' || c === 'Q';
+const solid = c => c === 'C' || c === '#' || c === 'L' || c === 'D' || c === 'E' || c === 'P' || c === 'S' || c === 'Q';
 const opaque = c => c === '#' || c === 'E' || c === 'S' || c === 'Q';
 const roomAt = (x, y) => F.rooms && F.rooms.find(r => x >= r.x && x < r.x + r.rows[0].length && y >= r.y && y < r.y + r.rows.length);
 
@@ -334,6 +383,7 @@ function prerender() {
         g.fillStyle = '#3e2618'; g.fillRect(px, py + 24 + row * 20, T, 3);
       }
     }
+    if (c === 'C') drawBox(g, x, y, false);
     if (c === 'R') { g.fillStyle = '#3d4c8f'; g.fillRect(px, py, T, T); g.fillStyle = 'rgba(255,245,190,.18)'; g.fillRect(px + 4, py + 4, T - 8, T - 8); }
   }
   if (F.raw) { // 달빛 카펫 테두리, 창문
@@ -361,6 +411,27 @@ function prerender() {
   }
 }
 
+function boxAt(x, y) { return BOXES[FL].find(b => b.x === x && b.y === y); }
+function drawBox(g, x, y, open) {
+  const b = boxAt(x, y), px = x * T, py = y * T; if (!b) return;
+  const col = b.kind === 'ward' ? ['#a8744e', '#8a5b3a'] : b.kind === 'drawer' ? ['#c99a6a', '#a87a4e'] : ['#8fa3bf', '#6f829e'];
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px + 3, py + T - 6, T - 6, 5);
+  rr(g, px + 3, py + 2, T - 6, T - 7, 4); g.fillStyle = col[1]; g.fill();
+  if (open) {
+    g.fillStyle = '#1c1426'; g.fillRect(px + 7, py + 6, T - 14, T - 15);
+    g.fillStyle = col[0]; g.fillRect(px - 2, py + 4, 8, T - 11); g.fillRect(px + T - 6, py + 4, 8, T - 11);
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(px + 9, py + 20, T - 18, 2);
+    return;
+  }
+  if (b.kind === 'drawer') {
+    for (let k = 0; k < 3; k++) { g.fillStyle = col[0]; g.fillRect(px + 6, py + 5 + k * 12, T - 12, 10); g.fillStyle = '#f2e2b0'; g.fillRect(px + T / 2 - 4, py + 9 + k * 12, 8, 2); }
+  } else {
+    g.fillStyle = col[0]; g.fillRect(px + 6, py + 5, T / 2 - 8, T - 13); g.fillRect(px + T / 2 + 2, py + 5, T / 2 - 8, T - 13);
+    g.fillStyle = '#f2e2b0'; g.fillRect(px + T / 2 - 4, py + 18, 2, 8); g.fillRect(px + T / 2 + 2, py + 18, 2, 8);
+    if (b.kind === 'cab') { g.fillStyle = 'rgba(0,0,0,.18)'; for (let k = 0; k < 3; k++) { g.fillRect(px + 9, py + 9 + k * 4, T / 2 - 14, 1.5); g.fillRect(px + T / 2 + 5, py + 9 + k * 4, T / 2 - 14, 1.5); } }
+  }
+}
+
 // ===== 상태 =====
 let state = 'title';
 const P = {x: 0, y: 0, r: 13, ang: 0, moving: false, walkT: 0, hidden: false, spot: null, flash: false, battery: 100, hideT: 0, stepT: 0};
@@ -370,7 +441,7 @@ let lightsOn = false, scareLeft = 2, shake = 0, grace = 0, fade = 0, caughtT = 0
 let toasts = [], hintsShown = {}, msgCool = 0, saveT = 0, clock = 0, lastT = 0;
 let MODEL = null, piano = null, endT = 0, endGhosts = [];
 
-function newRun(fi) { run = {floor: fi, tags: [], key: false, taken: [], time: 0, caught: 0, battery: 100, x: (FLOORS[fi].start[0]) * T, y: FLOORS[fi].start[1] * T, ev: {}}; }
+function newRun(fi) { run = {floor: fi, tags: [], key: false, taken: [], time: 0, caught: 0, battery: 100, x: (FLOORS[fi].start[0]) * T, y: FLOORS[fi].start[1] * T, ev: {}, opened: []}; }
 function makeGhost(h, i) { return {x: h[0] * T, y: h[1] * T, hx: h[0] * T, hy: h[1] * T, state: 'wander', path: [], wait: 1.5 + i * 1.2, t: i * 1.7, freeze: 0, immune: 0, lost: 0, last: null, repath: 0, conf: 0, face: 1, spin: 0, bubble: null, tint: ['#ddd6ff', '#d6ecff', '#ffe0ec'][i % 3]}; }
 function resetGhosts() { GS = F.ghosts.map(makeGhost); }
 function enterFloor(fi, keepRun) {
@@ -569,6 +640,7 @@ window.addEventListener('keydown', e => {
     else if (k === 'l') toggleLights();
   } else if (state === 'pause' && (k === 'escape' || k === 'p')) resumeGame();
   else if (state === 'puzzle' && k === 'escape') closePuzzle();
+  else if (state === 'note' && (k === 'escape' || k === 'e' || k === 'enter' || k === ' ')) closeNote();
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (state === 'play') pauseGame(); });
@@ -597,10 +669,38 @@ function nearTile(chars, reach = 14) {
   return best;
 }
 const nearestSpot = () => nearTile('LD');
+function nearBox() { const t = nearTile('C', 16); if (!t) return null; const b = boxAt(t.x, t.y); return b && !(run.opened || []).includes(`${t.x},${t.y}`) ? b : null; }
+function hintText() {
+  const it = ITEMS.find(i => i.type === 'K' && !run.taken.includes(i.id)) || ITEMS.find(i => i.type === 'N' && !run.taken.includes(i.id));
+  if (FL === 2 && !run.key && (!it || Math.random() < .5)) return '<b>📚 반짝이는 책장은 도서관 위쪽 가운데에 있어요!</b>';
+  if (!it) return '<b>이미 다 찾았네요! 대단해요 👏</b>';
+  const tx = Math.floor(it.x / T), ty = Math.floor(it.y / T), r = roomAt(tx, ty);
+  const where = r ? `「${r.name}」` : `도서관 ${ty < 7 ? '위쪽' : ty > 11 ? '아래쪽' : '가운데'} ${tx < 14 ? '왼편' : tx > 25 ? '오른편' : '쪽'}`;
+  return `<b>"${it.type === 'K' ? '🔑 열쇠' : '📛 「' + it.name + '」 이름표'}는 ${where}에 있대!"</b>`;
+}
+function openBox(b) {
+  run.opened = run.opened || []; run.opened.push(`${b.x},${b.y}`);
+  state = 'note'; P.flash = false;
+  if (b.funny) { SFX.boing(); setTimeout(SFX.giggle, 250); } else { noise(.18, .12, 500); tone(300, .2, 'triangle', .08, 420); }
+  let body = b.text, rew = '';
+  if (b.hint) body += '<br><br>' + hintText();
+  if (b.battery) { P.battery = Math.min(100, P.battery + b.battery); rew = `🔋 배터리 +${b.battery}`; setTimeout(SFX.battery, 300); }
+  if (b.letter) {
+    S.letters = S.letters || []; const id = `${FL}-${BOXES[FL].indexOf(b)}`;
+    if (!S.letters.includes(id)) { S.letters.push(id); rew = `💌 편지를 모았어요! (${S.letters.length}/${LETTERS.length}) · 처음 화면 「편지 모음」에서 다시 읽을 수 있어요`; }
+    setTimeout(SFX.tag, 200);
+  }
+  const lc = b.name.charCodeAt(b.name.length - 1); $('n-where').textContent = `${b.name}${(lc - 0xAC00) % 28 ? '을' : '를'} 열었어요`;
+  $('n-icon').textContent = b.icon; $('n-title').textContent = b.title;
+  $('n-body').innerHTML = body; $('n-body').className = b.letter ? 'paper' : 'paper plain';
+  $('n-rew').textContent = rew; show('o-note'); saveRun();
+}
+function closeNote() { if (state !== 'note') return; show(null); state = 'play'; lastT = performance.now(); }
 const nearPuzzle = () => FL === 2 && !run.key && nearTile('Q', 20);
 function toggleHide() {
   if (P.hidden) { P.hidden = false; P.spot = null; SFX.click(); return; }
   if (nearPuzzle()) return openPuzzle();
+  const bx = nearBox(); if (bx) return openBox(bx);
   const s = nearestSpot();
   if (!s) { toast('🙈 사물함이나 책상 바로 옆에서 숨을 수 있어요', 2.4); return; }
   P.hidden = true; P.spot = s; P.flash = false; P.hideT = 0; SFX.click();
@@ -856,6 +956,7 @@ function update(dt) {
     saveRun();
   }
   if (!P.hidden && nearestSpot() && clock > 8) hint('spot', '🙈 숨기 버튼으로 사물함·책상에 숨을 수 있어요', 3.5);
+  if (nearBox()) hint('box', '🔍 열 수 있는 가구예요! 🔍 버튼' + (COARSE ? '' : '(E)') + '으로 열어 봐요', 3.5);
   if (nearPuzzle()) hint('pz', '📚 반짝이는 책장이에요! 📚 버튼' + (COARSE ? '' : '(E)') + '을 눌러 봐요', 3.5);
   // 도착 지점
   const done = run.key && run.tags.length === 3;
@@ -1018,6 +1119,9 @@ function render() {
     ctx.fillStyle = `rgba(255,233,168,${.25 + .2 * Math.sin(t * 3)})`; ctx.fillRect(20 * T, 2 * T, T, T);
     ctx.fillStyle = '#fff'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('📚', 20.5 * T, 2.7 * T); ctx.textAlign = 'left';
   }
+  if (run) for (const b of BOXES[FL]) {
+    if ((run.opened || []).includes(`${b.x},${b.y}`)) drawBox(ctx, b.x, b.y, true);
+  }
   if (piano) { ctx.fillStyle = `rgba(255,240,170,${.5 + .3 * Math.sin(t * 8)})`; ctx.font = 'bold 18px sans-serif'; for (let i = 0; i < 3; i++) ctx.fillText(['♪', '♫', '♩'][i], 1.6 * T + i * 22 + Math.sin(t * 3 + i) * 6, 1.8 * T - ((t * 30 + i * 18) % 40)); }
   if (run) for (const it of ITEMS) if (!run.taken.includes(it.id)) drawItem(ctx, it, t);
   const ents = [];
@@ -1065,6 +1169,9 @@ function render() {
   ctx.setTransform(...wt);
   // 어둠 속에서도 보이는 것
   if (FL < 2) { ctx.fillStyle = `rgba(90,255,140,${.55 + Math.sin(t * 2) * .15})`; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🏃 비상계단', 38.6 * T, 8.75 * T); }
+  if (run && playing) for (const b of BOXES[FL]) if (!(run.opened || []).includes(`${b.x},${b.y}`)) {
+    const a = .35 + .25 * Math.sin(t * 2.5 + b.x); ctx.fillStyle = `rgba(190,230,255,${a})`; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', (b.x + .5) * T, b.y * T + 4); ctx.textAlign = 'left';
+  }
   if (run && !lightsOn) for (const it of ITEMS) if (!run.taken.includes(it.id) && it.type !== 'B') {
     const a = .25 + .25 * Math.sin(t * 3 + it.id * 2); ctx.fillStyle = `rgba(255,240,170,${a})`; star(ctx, it.x + 12, it.y - 14, 4 + a * 4);
   }
@@ -1093,7 +1200,7 @@ function render() {
     if (P.spot && P.spot.c === 'L') { ctx.fillStyle = 'rgba(10,8,25,.55)'; const gap = H / 9; for (let i = 0; i < 9; i++) ctx.fillRect(0, i * gap, W, gap * .45); }
     ctx.fillStyle = '#fff'; ctx.font = `bold ${18 * U}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('🤫 숨는 중… (움직이면 나와요)', W / 2, H * .78); ctx.textAlign = 'left';
   }
-  if (state === 'play' || state === 'caught' || state === 'puzzle') drawHUD();
+  if (state === 'play' || state === 'caught' || state === 'puzzle' || state === 'note') drawHUD();
   if (state === 'caught') drawCaught();
   if (state === 'ending' && endT > 1) {
     ctx.globalAlpha = Math.min(1, endT - 1); ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(Math.min(W, H) / 14)}px sans-serif`;
@@ -1127,9 +1234,9 @@ function drawHUD() {
   ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('🔦 배터리', bx - 2, by - 6);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   circleBtn(BTN.pause, '⏸', false); circleBtn(BTN.light, '💡', lightsOn);
-  const pz = !P.hidden && nearPuzzle(), near = !P.hidden && nearestSpot();
+  const pz = !P.hidden && (nearPuzzle() ? '📚' : nearBox() ? '🔍' : ''), near = !P.hidden && nearestSpot();
   circleBtn(BTN.flash, '🔦', P.flash, COARSE ? '' : 'Space');
-  ctx.globalAlpha = P.hidden || near || pz ? 1 : .45; circleBtn(BTN.hide, P.hidden ? '🚪' : pz ? '📚' : '🙈', P.hidden || !!near || !!pz, COARSE ? '' : 'E'); ctx.globalAlpha = 1;
+  ctx.globalAlpha = P.hidden || near || pz ? 1 : .45; circleBtn(BTN.hide, P.hidden ? '🚪' : pz || '🙈', P.hidden || !!near || !!pz, COARSE ? '' : 'E'); ctx.globalAlpha = 1;
   if (COARSE) {
     const JR = 56 * Math.min(U, 1.3), jx = joy.id !== null ? joy.ox : SAFE.l + JR + 44 * U, jy = joy.id !== null ? joy.oy : H - SAFE.b - JR - 44 * U;
     ctx.globalAlpha = joy.id !== null ? .8 : .35;
@@ -1164,7 +1271,7 @@ function drawCaught() {
 }
 
 // ===== 화면 전환 =====
-function show(id) { ['o-title', 'o-guide', 'o-story', 'o-pause', 'o-clear', 'o-puzzle', 'o-end'].forEach(o => $(o).classList.toggle('show', o === id)); }
+function show(id) { ['o-title', 'o-guide', 'o-story', 'o-pause', 'o-clear', 'o-puzzle', 'o-end', 'o-note', 'o-letters'].forEach(o => $(o).classList.toggle('show', o === id)); }
 function goFullscreen() {
   if (IOS || !COARSE) return; const el = document.documentElement;
   if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({navigationUI: 'hide'}).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
@@ -1181,6 +1288,7 @@ function updatePauseBtns() {
 function setFear(f) { S.fear = f; save(); $('f-mild').classList.toggle('on', f === 'mild'); $('f-norm').classList.toggle('on', f === 'normal'); updatePauseBtns(); }
 function fmt(s) { s = Math.round(s); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; }
 function toTitle() {
+  $('b-letters').textContent = `💌 편지 모음 (${(S.letters || []).length}/${LETTERS.length})`;
   state = 'title'; setTrack('title'); show('o-title'); setFear(S.fear);
   $('b-cont').style.display = S.run ? '' : 'none';
   if (S.run) $('b-cont').textContent = `▶ 이어하기 (${S.run.floor + 1}층)`;
@@ -1229,7 +1337,7 @@ const GUIDE = () => [
     ['📛', '이름표 3개', '층마다 유령들이 잃어버린 이름표가 3개 숨어 있어요. 어둠 속에서 ✨ 반짝이는 곳을 찾아요.'],
     ['🔑', '열쇠', '계단 문을 여는 열쇠도 찾아야 해요. 3층에서는 📚 책 퍼즐을 풀면 내 이름표가 나와요.'],
     ['🟩', '계단으로 탈출', '다 모으면 복도 오른쪽 끝 계단으로! 3층은 한가운데 🌙 달빛 카펫으로 가요.'],
-    ['⭐', '별 3개 도전', '한 번도 안 잡히면 ⭐⭐⭐! 층마다 기록이 저장돼요.'],
+    ['🔍', '가구를 열어 봐요', `캐비닛·옷장·서랍장 옆에서 🔍${COARSE ? ' 버튼' : '(' + K('E') + ')'}! 배터리, 단서, 유령 아이들의 편지가 들어 있어요.`],
   ]],
   ['🎮 어떻게 움직이나요?', COARSE ? [
     ['👆', '이동', '화면 왼쪽을 손가락으로 꾹 누르고 끌면 그 방향으로 걸어요.'],
@@ -1265,6 +1373,23 @@ function guideDone() { S.seenGuide = 1; save(); if (gAfter === 'start') startFlo
 $('g-prev').onclick = () => { if (gPage) { gPage--; drawGuide(); SFX.click(); } };
 $('g-next').onclick = () => { initAudio(); SFX.click(); if (gPage < GUIDE().length - 1) { gPage++; drawGuide(); } else guideDone(); };
 $('g-skip').onclick = () => guideDone();
+function openLetters() {
+  const got = S.letters || []; state = 'letters';
+  $('l-count').textContent = `(${got.length}/${LETTERS.length})`;
+  $('l-list').innerHTML = LETTERS.map((l, i) => got.includes(l.id)
+    ? `<div class="tip lt" data-i="${i}"><div class="ic">${l.icon}</div><b>${l.title}</b><span>${l.floor + 1}층 · ${l.name}</span></div>`
+    : `<div class="tip lt no"><div class="ic">❔</div><b>???</b><span>${l.floor + 1}층 어딘가</span></div>`).join('');
+  $('l-list').style.display = ''; $('l-read').style.display = 'none'; $('l-back').style.display = 'none';
+  $('l-list').querySelectorAll('[data-i]').forEach(el => el.onclick = () => {
+    const l = LETTERS[+el.dataset.i]; SFX.click();
+    $('l-read').innerHTML = `<b>${l.icon} ${l.title}</b><br><br>${l.text}`; $('l-read').style.display = ''; $('l-list').style.display = 'none'; $('l-back').style.display = '';
+  });
+  show('o-letters');
+}
+$('b-letters').onclick = () => { initAudio(); openLetters(); };
+$('l-back').onclick = () => openLetters();
+$('l-close').onclick = () => toTitle();
+$('n-close').onclick = () => closeNote();
 $('b-guide').onclick = () => { initAudio(); openGuide('title'); };
 $('p-guide').onclick = () => openGuide('pause');
 $('b-new').onclick = () => { initAudio(); goFullscreen(); openGuide('start'); };
@@ -1318,14 +1443,14 @@ portrait($('tcv'), 'title'); portrait($('ccv'), 'clear'); portrait($('ecv'), 'en
 // ===== 반복 =====
 function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
-  if (state === 'title' || state === 'story' || state === 'pause' || state === 'puzzle' || state === 'clear' || state === 'end') clock += dt; else update(dt);
+  if (state === 'title' || state === 'story' || state === 'pause' || state === 'puzzle' || state === 'note' || state === 'letters' || state === 'clear' || state === 'end') clock += dt; else update(dt);
   if (state === 'end') endT += dt;
   render();
   requestAnimationFrame(frame);
 }
 layout(); toTitle(); requestAnimationFrame(t => { lastT = t; frame(t); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__g = {P, get GS() { return GS; }, get run() { return run; }, get state() { return state; }, get ITEMS() { return ITEMS; }, get FL() { return FL; }, enterFloor, startFloor, get MODEL() { return MODEL; }};
+window.__g = {BOXES, get G() { return G; }, P, get GS() { return GS; }, get run() { return run; }, get state() { return state; }, get ITEMS() { return ITEMS; }, get FL() { return FL; }, enterFloor, startFloor, get MODEL() { return MODEL; }};
 </script>
 </body>
 </html>
